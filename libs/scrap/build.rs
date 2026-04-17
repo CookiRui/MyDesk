@@ -152,7 +152,12 @@ fn generate_bindings(
         .rustified_enum(regex)
         .trust_clang_mangling(false)
         .layout_tests(false) // breaks 32/64-bit compat
-        .generate_comments(false); // comments have prefix /*!\
+        .generate_comments(false) // comments have prefix /*!\
+        .derive_default(true)
+        .use_core()
+        .clang_arg("-x")
+        .clang_arg("c")
+        .clang_arg("-std=c11");
 
     for dir in include_paths {
         b = b.clang_arg(format!("-I{}", dir.display()));
@@ -177,7 +182,13 @@ fn gen_vcpkg_package(package: &str, ffi_header: &str, generated: &str, regex: &s
 
     let ffi_rs = out_dir.join(generated);
     let exact_file = src_dir.join("generated").join(generated);
-    generate_bindings(&ffi_header, &includes, &ffi_rs, &exact_file, regex);
+    // Use pre-generated bindings if available (avoids bindgen/LLVM compatibility issues).
+    if exact_file.exists() {
+        println!("cargo:warning=Using pre-generated bindings: {}", exact_file.display());
+        fs::copy(&exact_file, &ffi_rs).unwrap();
+    } else {
+        generate_bindings(&ffi_header, &includes, &ffi_rs, &exact_file, regex);
+    }
 }
 
 // If you have problems installing ffmpeg, you can download $VCPKG_ROOT/installed from ci
@@ -246,7 +257,7 @@ fn main() {
 
     find_package("libyuv");
     gen_vcpkg_package("libvpx", "vpx_ffi.h", "vpx_ffi.rs", "^[vV].*");
-    gen_vcpkg_package("aom", "aom_ffi.h", "aom_ffi.rs", "^(aom|AOM|OBU|AV1).*");
+    gen_vcpkg_package("aom", "aom_ffi.h", "aom_ffi.rs", "^(aom|AOM|OBU|AV1|cfg_options).*");
     gen_vcpkg_package("libyuv", "yuv_ffi.h", "yuv_ffi.rs", ".*");
     // ffmpeg();
 

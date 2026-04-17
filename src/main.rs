@@ -3,7 +3,7 @@
     windows_subsystem = "windows"
 )]
 
-use librustdesk::*;
+use libmydesk::*;
 
 #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
 fn main() {
@@ -16,11 +16,32 @@ fn main() {
     common::global_clean();
 }
 
+#[cfg(all(
+    feature = "egui_ui",
+    not(any(
+        target_os = "android",
+        target_os = "ios",
+        feature = "cli",
+        feature = "flutter"
+    ))
+))]
+fn main() {
+    #[cfg(windows)]
+    unsafe {
+        winapi::um::shellscalingapi::SetProcessDpiAwareness(2);
+    }
+    if let Some(args) = crate::core_main::core_main().as_mut() {
+        egui_ui::start(args);
+    }
+    common::global_clean();
+}
+
 #[cfg(not(any(
     target_os = "android",
     target_os = "ios",
     feature = "cli",
-    feature = "flutter"
+    feature = "flutter",
+    feature = "egui_ui"
 )))]
 fn main() {
     #[cfg(all(windows, not(feature = "inline")))]
@@ -46,10 +67,10 @@ fn main() {
         -k, --key=[KEY] ''
        -s, --server=[] 'Start server'",
     );
-    let matches = App::new("rustdesk")
+    let matches = App::new("mydesk")
         .version(crate::VERSION)
-        .author("Purslane Ltd<info@rustdesk.com>")
-        .about("RustDesk command line tool")
+        .author("MyDesk")
+        .about("MyDesk Remote Desktop CLI")
         .args_from_usage(&args)
         .get_matches();
     use hbb_common::{config::LocalConfig, env_logger::*};
